@@ -4,7 +4,7 @@ namespace MyBlockChain
 {
     public class BlockChain
     {
-        private int _difficulty = 5;
+        private int _difficulty = 1;
         public readonly decimal _targetBlockTime = 0.2m;
         public readonly int _adjustEveryNBlocks = 3;
         private readonly decimal _miningReward = 50;
@@ -233,7 +233,83 @@ namespace MyBlockChain
                 }
             }
             return true;
-        } 
+        }
+
+        public void AuditBlockchain(List<Wallet> wallets)
+        {
+            var issues = new List<string>();
+            var ids = new List<string>();
+
+            for (int i = 0; i < Chain.Count; i++)
+            {
+                var block = Chain[i];
+
+                if (block.Hash != _hashingService.ComputeBlockHash(block))
+                {
+                    issues.Add($"Block #{block.Index}: Hash is not matching.");
+                }
+
+                if (i > 0 && block.PrevHash != Chain[i - 1].Hash)
+                {
+                    issues.Add($"Block #{block.Index}: PrevHash is not matching.");
+                }
+
+                if (block.MerkleRoot != _merkleService.ComputeMerkleRoot(block.Transactions))
+                {
+                    issues.Add($"Block #{block.Index}: MerkleRoot is not matching.");
+                }
+
+                var prevChain = Chain.Take(i).ToList();
+
+                foreach (var tx in block.Transactions)
+                {
+                    if (ids.Contains(tx.Id))
+                    {
+                        issues.Add($"Block #{block.Index}: repeated transaction id '{tx.Id}'.");
+                    }
+                    else
+                    {
+                        ids.Add(tx.Id);
+                    }
+
+                    if (!tx.IsCoinbase)
+                    {
+                        var check = _transactionService.ValidateTransactionBalance(tx, prevChain, new List<Transaction>());
+                        if (!check.isValid)
+                        {
+                            issues.Add($"Block #{block.Index}: invalid transaction '{tx.Id}' ({check.errorMessage}).");
+                        }
+                    }
+                }
+            }
+            var allTransactions = Chain.SelectMany(b => b.Transactions).ToList();
+            int totalBlocks = Chain.Count;
+            int totalTransactions = allTransactions.Count;
+            decimal totalTransfers = allTransactions.Where(t => !t.IsCoinbase).Sum(t => t.Amount);
+            string topUser = "None";
+            int maxOps = 0;
+            foreach (var w in wallets)
+            {
+                int ops = allTransactions.Count(t => t.From == w.Address || t.To == w.Address);
+                if (ops > maxOps)
+                {
+                    maxOps = ops;
+                    topUser = $"{w.Name} ({ops})";
+                }
+            }
+
+            string res = issues.Count == 0 ? "valid" : "invalid";
+            foreach (var issue in issues)
+            {
+                Console.WriteLine($"Problem: {issue}");
+            }
+            Console.WriteLine($"Blocks: {totalBlocks}");
+            Console.WriteLine($"Transactions: {totalTransactions}");
+            Console.WriteLine($"Total transfers amount: {totalTransfers}");
+            Console.WriteLine($"Top user by operations: {topUser}");
+            Console.WriteLine($"Blockchain status: {res}");
+        }
+
 
         public decimal GetBalance(string address)
         {

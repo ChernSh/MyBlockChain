@@ -214,20 +214,33 @@ while (true)
             }
             break;
         case "13":
-            Console.WriteLine("Users balances:");
-            var totalBalance = 0m;
-            foreach (var w in wallets)
-            {
-                var balance = balanceService.GetBalance(w.Address, blockChainService.Chain);
-                Console.WriteLine($"  - {w.Name} ({w.Address}): {balance}");
-                totalBalance += balance;
-            }
-            Console.WriteLine($"Total Balance: {totalBalance}");
-            var totalFees = blockChainService.Chain.SelectMany(block => block.Transactions).Sum(tx => tx.Fee);
-            Console.WriteLine($"Total Fees: {totalFees}");
-            var totalMinedCoins = blockChainService.Chain.Select(block => block.Transactions.Where(tx => tx.IsCoinbase).Sum(tx => tx.Amount)).Sum();
-            Console.WriteLine($"Total Mined Coins: {totalMinedCoins}");
+            //Console.WriteLine("Users balances:");
+            //var totalBalance = 0m;
+            //foreach (var w in wallets)
+            //{
+            //    var balance = balanceService.GetBalance(w.Address, blockChainService.Chain);
+            //    Console.WriteLine($"  - {w.Name} ({w.Address}): {balance}");
+            //    totalBalance += balance;
+            //}
+            //Console.WriteLine($"Total Balance: {totalBalance}");
+            //var totalFees = blockChainService.Chain.SelectMany(block => block.Transactions).Sum(tx => tx.Fee);
+            //Console.WriteLine($"Total Fees: {totalFees}");
+            //var totalMinedCoins = blockChainService.Chain.Select(block => block.Transactions.Where(tx => tx.IsCoinbase).Sum(tx => tx.Amount)).Sum();
+            //Console.WriteLine($"Total Mined Coins: {totalMinedCoins}");
+            //hw:
+            Console.WriteLine("Audit before changing Amount:");
+            blockChainService.AuditBlockchain(wallets);
 
+            var block = blockChainService.Chain.FirstOrDefault(b => b.Index > 0 && b.Transactions.Any(t => !t.IsCoinbase));
+            if (block != null)
+            {
+                var tx = block.Transactions.First(t => !t.IsCoinbase);
+                tx.Amount += 100m;
+                Console.WriteLine($"\nChanged Amount in Block #{block.Index}, Transaction {tx.Id} to {tx.Amount}");
+            }
+
+            Console.WriteLine("Audit after changing Amount:");
+            blockChainService.AuditBlockchain(wallets);
             break;
         case "0":
             return;
