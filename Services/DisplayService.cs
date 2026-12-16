@@ -38,12 +38,12 @@ namespace MyBlockChain.Services
             Console.WriteLine(new string('-', 48));
         }
 
-        public void DisplayMempool(List<Transaction> mempool)
+        public void DisplayMempool(Mempool mempool)
         {
             Console.WriteLine("Mempool Transactions:");
-            foreach (var transaction in mempool)
+            foreach (var transaction in mempool.Pending.ToList())
             {
-                Console.WriteLine($"  - Transaction: From: {transaction.From}, To: {transaction.To}, Amount: {transaction.Amount}");
+                Console.WriteLine($"  - Transaction: From: {transaction.From}, To: {transaction.To}, Amount: {transaction.Amount}, Fee: {transaction.Fee}, Waiting: {mempool.GetWaitingSeconds(transaction.Id)}s");
             }
             Console.WriteLine(new string('-', 30));
         }

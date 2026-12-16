@@ -140,8 +140,8 @@ while (true)
             try
             {
                 var tx = transactionService.CreateTransaction(bobWallet.Address, aliceWallet.Address, 10, 0, bobWallet);
-                blockChainService._mempool.AddTransaction(tx);
-                Console.WriteLine("Transaction added.");
+                var (isAdded, error) = blockChainService._mempool.AddTransaction(tx, blockChainService.Chain);
+                Console.WriteLine(isAdded ? "Transaction added." : $"Failed to add transaction: {error}");
             }
             catch (Exception ex)
             {
@@ -152,7 +152,7 @@ while (true)
             displayService.DisplayChain(blockChainService);
             break;
         case "5":
-            displayService.DisplayMempool(blockChainService._mempool.Pending.ToList());
+            displayService.DisplayMempool(blockChainService._mempool);
             break;
         case "6":
             var isValid = blockChainService.IsChainValid();
@@ -202,7 +202,7 @@ while (true)
                 try
                 {
                     var transaction = transactionService.CreateTransaction(item.From.Address, item.To.Address, item.Amount, item.Fee, item.From);
-                    var (isValidTx, errorMessage) = blockChainService._mempool.AddTransaction(transaction);
+                    var (isValidTx, errorMessage) = blockChainService._mempool.AddTransaction(transaction, blockChainService.Chain);
                     if (isValidTx)
                         Console.WriteLine($"Added ({item.From.Name} to {item.To.Name}): {item.Amount}");
                  

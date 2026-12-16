@@ -36,7 +36,7 @@ namespace MyBlockChain
             AddGenesisBlock();
         }
 
-        private void AddGenesisBlock()
+        private async Task AddGenesisBlock()
         {
             var genesisBlock = new Block
             {
@@ -47,7 +47,7 @@ namespace MyBlockChain
                 DifficultyAtMining = 1,
                 MerkleRoot = _merkleService.ComputeMerkleRoot(new List<Transaction>())
             };
-            _miningService.MineBlockParallelAsync(genesisBlock, 1);
+            await _miningService.MineBlockParallelAsync(genesisBlock, 1);
             Chain.Add(genesisBlock);
         }
 
@@ -66,11 +66,12 @@ namespace MyBlockChain
         //} 
         public async Task MineBlockParallelAsync(string minerAddress, int threadCount = 4)
         {
+            _mempool.RemoveExpiredTransactions(60);
             var selectedTransactions = FairSelect();
             var totalFee = selectedTransactions.Sum(tx => tx.Fee);
             var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward() + totalFee);
             selectedTransactions.Insert(0, coinbaseTransaction);
-            AddBlock(selectedTransactions, threadCount);
+            await AddBlock(selectedTransactions, threadCount);
             _mempool.RemoveTransaction(selectedTransactions);
         }
 
