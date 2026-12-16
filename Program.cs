@@ -103,7 +103,7 @@ while (true)
             //{
             //    Console.WriteLine($"Error: {ex.Message}");
             //}
-            var newBlock = await blockChainService.MineBlockParallelAsync(aliceWallet.Address);
+            var newBlock = await blockChainService.MineBlockParallelAsync(bobWallet.Address);
             await p2pService.SendBroadcastAsync("Block", newBlock);
             //tempListTransactions.Clear();
             break;
@@ -153,7 +153,15 @@ while (true)
             {
                 var tx = transactionService.CreateTransaction(bobWallet.Address, aliceWallet.Address, 10, 0, bobWallet);
                 var (isAdded, error) = blockChainService._mempool.AddTransaction(tx, blockChainService.Chain);
-                Console.WriteLine(isAdded ? "Transaction added." : $"Failed to add transaction: {error}");
+                if (isAdded)
+                {
+                    await p2pService.SendBroadcastAsync("Transaction", tx);
+                    Console.WriteLine($"Transaction {tx.Id} broadcasted to peers.");
+                }
+                else
+                {
+                    Console.WriteLine($"Failed to add transaction: {error}");
+                }
             }
             catch (Exception ex)
             {
@@ -216,7 +224,10 @@ while (true)
                     var transaction = transactionService.CreateTransaction(item.From.Address, item.To.Address, item.Amount, item.Fee, item.From);
                     var (isValidTx, errorMessage) = blockChainService._mempool.AddTransaction(transaction, blockChainService.Chain);
                     if (isValidTx)
+                    {
+                        await p2pService.SendBroadcastAsync("Transaction", transaction);
                         Console.WriteLine($"Added ({item.From.Name} to {item.To.Name}): {item.Amount}");
+                    }
                  
                 }
                 catch (Exception ex)

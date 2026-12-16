@@ -27,6 +27,8 @@ namespace MyBlockChain.Models
             Timestamp = DateTime.UtcNow;
             IsCoinbase = false;
         }
+        public Transaction() { }
+
 
         public static Transaction CreateCoinbaseTransaction(string minerAddress, decimal amount)
         {

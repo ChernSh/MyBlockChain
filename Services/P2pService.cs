@@ -43,16 +43,13 @@ namespace MyBlockChain.Services
 				var client = await _listener.AcceptTcpClientAsync();
                 var streamReader = new StreamReader(client.GetStream());
 				var jsonData = await streamReader.ReadToEndAsync();
-				if(jsonData != null)
+				if(jsonData != null && jsonData.Length > 0)
 				{
-					var receivedBlock = JsonSerializer.Deserialize<Block>(jsonData);
-					if (receivedBlock != null)
-					{
-						lock(_blockChain)
-                        {
-                            _blockChain.TryAddBlock(receivedBlock);
-                        }
-					}
+					var message = JsonSerializer.Deserialize<NetworkMessage>(jsonData);
+					if(message != null)
+                    {
+                         ProcessMessage(message);
+                    }
 				}
             }
 		}
@@ -70,6 +67,9 @@ namespace MyBlockChain.Services
                 case "Block":
                     HandleBlock(networkMessage.Data);
                     break;
+                case "Transaction":
+                    HandleTransaction(networkMessage.Data);
+                    break; 
                 default:
                     Console.WriteLine($"Unknown message type: {networkMessage.Type}");
                     break;
@@ -84,6 +84,22 @@ namespace MyBlockChain.Services
                 lock (_blockChain)
                 {
                     _blockChain.TryAddBlock(block);
+                }
+            }
+        }
+
+        private void HandleTransaction(JsonElement jsonElement)
+        {
+            var tx = jsonElement.Deserialize<Transaction>();
+            if (tx != null)
+            {
+                lock (_blockChain)
+                {
+                    var result = _blockChain._mempool.AddTransaction(tx, _blockChain.Chain);
+                    if (result.isValid)
+                    {
+                        Console.WriteLine($"Transaction {tx.Id} received and added to mempool.");
+                    }
                 }
             }
         }
