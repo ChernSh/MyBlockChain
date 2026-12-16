@@ -103,43 +103,33 @@ while (true)
             Console.WriteLine($"Wallet created: {createdWallet.Name}, Address: {createdWallet.Address}");
             break;
         case "3":
-            Console.WriteLine("Enter your wallet address:");
-            var walletAddress = Console.ReadLine();
-            var wallet = wallets.FirstOrDefault(w => w.Address == walletAddress);
-            if (wallet == null)
-            {
-                Console.WriteLine("Wallet not found.");
-                break;
-            }
+            //Console.WriteLine("Enter your wallet address:");
+            //var walletAddress = Console.ReadLine();
+            //var wallet = wallets.FirstOrDefault(w => w.Address == walletAddress);
+            //if (wallet == null)
+            //{
+            //    Console.WriteLine("Wallet not found.");
+            //    break;
+            //}
 
-            Console.WriteLine("Enter receiver address:");
-            var receiver = Console.ReadLine();
-            Console.WriteLine("Enter amount:");
-            if (!decimal.TryParse(Console.ReadLine(), out var amount))
-            {
-                Console.WriteLine("Invalid amount.");
-                break;
-            }
-            Console.WriteLine("Enter transaction fee:");
-            if (!decimal.TryParse(Console.ReadLine(), out var fee))
-            {
-                Console.WriteLine("Invalid fee.");
-                break;
-            }
+            //Console.WriteLine("Enter receiver address:");
+            //var receiver = Console.ReadLine();
+            //Console.WriteLine("Enter amount:");
+            //if (!decimal.TryParse(Console.ReadLine(), out var amount))
+            //{
+            //    Console.WriteLine("Invalid amount.");
+            //    break;
+            //}
+            //Console.WriteLine("Enter transaction fee:");
+            //if (!decimal.TryParse(Console.ReadLine(), out var fee))
+            //{
+            //    Console.WriteLine("Invalid fee.");
+            //    break;
+            //}
 
-            try
-            {
-                var tx = transactionService.CreateTransaction(wallet.Address, receiver, amount, fee, wallet);
-                blockChainService._mempool.AddTransaction(tx);
-                Console.WriteLine("Transaction added.");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error: {ex.Message}");
-            }
             //try
             //{
-            //    var tx = transactionService.CreateTransaction(bobWallet.Address, aliceWallet.Address, 10, 10, bobWallet);
+            //    var tx = transactionService.CreateTransaction(wallet.Address, receiver, amount, fee, wallet);
             //    blockChainService._mempool.AddTransaction(tx);
             //    Console.WriteLine("Transaction added.");
             //}
@@ -147,6 +137,16 @@ while (true)
             //{
             //    Console.WriteLine($"Error: {ex.Message}");
             //}
+            try
+            {
+                var tx = transactionService.CreateTransaction(charlieWallet.Address, aliceWallet.Address, 10, 10, bobWallet);
+                blockChainService._mempool.AddTransaction(tx);
+                Console.WriteLine("Transaction added.");
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error: {ex.Message}");
+            }
             break;
         case "4":
             displayService.DisplayChain(blockChainService);
