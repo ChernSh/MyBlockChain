@@ -11,9 +11,9 @@ var transactionService = new TransactionService();
 var walletService = new WalletService();
 var balanceService = new BalanceService();
 
-Console.WriteLine("Введіть порт свого вузла:");
+Console.WriteLine("Enter your port:");
 var port = int.Parse(Console.ReadLine());
-Console.WriteLine("Введіть порт іншого вузла:");
+Console.WriteLine("Enter the port of another node:");
 var otherPort = int.Parse(Console.ReadLine());
 var p2pService = new P2pService(blockChainService, port);
 p2pService.StartListening();
@@ -69,6 +69,7 @@ while (true)
     Console.WriteLine("12. Add 3 transactions");
     Console.WriteLine("13. Economy Audit");
     Console.WriteLine("14. Verify Transaction in Chain");
+    Console.WriteLine("15. Sync Chain");
     Console.WriteLine("0. Exit");
 
     var enter = Console.ReadLine();
@@ -104,7 +105,9 @@ while (true)
             //    Console.WriteLine($"Error: {ex.Message}");
             //}
             var newBlock = await blockChainService.MineBlockParallelAsync(bobWallet.Address);
+            Console.WriteLine($"New block mined: Index {newBlock.Index}, Hash {newBlock.Hash}");
             await p2pService.SendBroadcastAsync("Block", newBlock);
+            Console.WriteLine($"Block broadcasted to peers.");
             //tempListTransactions.Clear();
             break;
         case "2":
@@ -286,7 +289,9 @@ while (true)
             bool afterChange = blockChainService.VerifyTransactionInChain(targetTx.Id);
             Console.WriteLine($"Tx '{targetTx.Id}' in Block #{target.Index} after change: {afterChange}");
             break;
-
+        case "15":
+            await p2pService.SyncChainAsync();
+            break;
         case "0":
             return;
         default:

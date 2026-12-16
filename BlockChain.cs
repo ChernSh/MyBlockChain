@@ -7,7 +7,7 @@ namespace MyBlockChain
         private int _difficulty = 1;
         public readonly decimal _targetBlockTime = 0.2m;
         public readonly int _adjustEveryNBlocks = 3;
-        private readonly decimal _miningReward = 10;
+        private readonly decimal _miningReward = 50;
         private readonly int _halvingInterval = 5;
         private readonly int _maxTransactionsPerBlock = 4;
 
@@ -36,7 +36,7 @@ namespace MyBlockChain
             AddGenesisBlock();
         }
 
-        private async Task AddGenesisBlock()
+        private void AddGenesisBlock()
         {
             var genesisBlock = new Block
             {
@@ -47,7 +47,7 @@ namespace MyBlockChain
                 DifficultyAtMining = 1,
                 MerkleRoot = _merkleService.ComputeMerkleRoot(new List<Transaction>())
             };
-            await _miningService.MineBlockParallelAsync(genesisBlock, 1);
+            _miningService.MineBlockParallelAsync(genesisBlock, 1).GetAwaiter().GetResult();
             Chain.Add(genesisBlock);
         }
 
@@ -232,6 +232,25 @@ namespace MyBlockChain
                     return false;
                 }
             }
+            return true;
+        }
+
+        public bool TryReplaceChain(List<Block> newChain)
+        {
+            if (newChain.Count <= Chain.Count || newChain == null)
+            {
+                return false;
+            }
+            for (int i = 1; i < newChain.Count; i++)
+            {
+                if (!ValidateBlock(newChain[i], newChain.Take(i).ToList()))
+                {
+                    return false;
+                }
+            }
+            Chain = newChain;
+            RevalidateMempool();
+            Console.WriteLine($"Chain replaced! New length: {Chain.Count}");
             return true;
         }
 

@@ -37,30 +37,36 @@ namespace MyBlockChain.Services
         }
 
         private async Task ListenAsync()
-		{
-			while(true)
-			{
-				var client = await _listener.AcceptTcpClientAsync();
+        {
+            while (true)
+            {
+                using var client = await _listener.AcceptTcpClientAsync();
                 var streamReader = new StreamReader(client.GetStream());
-				var jsonData = await streamReader.ReadToEndAsync();
-				if(jsonData != null && jsonData.Length > 0)
-				{
-					var message = JsonSerializer.Deserialize<NetworkMessage>(jsonData);
-					if(message != null)
+                var jsonData = await streamReader.ReadToEndAsync();
+                if (jsonData != null && jsonData.Length > 0)
+                {
+                    var message = JsonSerializer.Deserialize<NetworkMessage>(jsonData);
+                    if (message != null)
                     {
-                         ProcessMessage(message);
+                        var res = ProcessMessage(message);
+                        if (res != null)
+                        {
+                            var writer = new StreamWriter(client.GetStream());
+                            await writer.WriteAsync(JsonSerializer.Serialize(res));
+                            await writer.FlushAsync();
+                        }
                     }
-				}
+                }
             }
-		}
+        }
 
-		public void StartListening()
+        public void StartListening()
         {
             _listener.Start();
             Task.Run(() => ListenAsync());
         }
 
-        private void ProcessMessage(NetworkMessage networkMessage)
+        private NetworkMessage? ProcessMessage(NetworkMessage networkMessage)
         {
             switch (networkMessage.Type)
             {
@@ -69,11 +75,28 @@ namespace MyBlockChain.Services
                     break;
                 case "Transaction":
                     HandleTransaction(networkMessage.Data);
-                    break; 
+                    break;
+                case "GET_CHAIN":
+                    return new NetworkMessage()
+                    {
+                        Type = "CHAIN",
+                        Data = JsonSerializer.SerializeToElement(_blockChain.Chain)
+                    };
+                case "CHAIN":
+                    var newChain = networkMessage.Data.Deserialize<List<Block>>();
+                    if (newChain != null)
+                    {
+                        lock (_blockChain)
+                        {
+                            _blockChain.TryReplaceChain(newChain);
+                        }
+                    }
+                    break;
                 default:
                     Console.WriteLine($"Unknown message type: {networkMessage.Type}");
                     break;
             }
+            return null;
         }
 
         private void HandleBlock(JsonElement jsonElement)
@@ -114,13 +137,30 @@ namespace MyBlockChain.Services
 
             var jsonData = JsonSerializer.Serialize(message);
             var bytesToSend = Encoding.UTF8.GetBytes(jsonData);
-
             using (var client = new TcpClient())
             {
-                await client.ConnectAsync(ipAddress, port);
-                using (var networkStream = client.GetStream())
+                try
                 {
-                    await networkStream.WriteAsync(bytesToSend, 0, bytesToSend.Length);
+                    await client.ConnectAsync(ipAddress, port);
+                    var stream = client.GetStream();
+                    await stream.WriteAsync(bytesToSend, 0, bytesToSend.Length);
+                    client.Client.Shutdown(SocketShutdown.Send);
+                    using (var networkReader = new StreamReader(stream))
+                    {
+                        var responseJson = await networkReader.ReadToEndAsync();
+                        if (!string.IsNullOrEmpty(responseJson))
+                        {
+                            var responseMessage = JsonSerializer.Deserialize<NetworkMessage>(responseJson);
+                            if (responseMessage != null)
+                            {
+                                ProcessMessage(responseMessage);
+                            }
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Error sending message to {ipAddress}:{port} - {ex.Message}");
                 }
             }
         }
@@ -131,6 +171,11 @@ namespace MyBlockChain.Services
             {
                 await SendMessageAsync(type, data, peer.ip, int.Parse(peer.port));
             }
+        }
+
+        public async Task SyncChainAsync()
+        {
+            await SendBroadcastAsync("GET_CHAIN", string.Empty);
         }
     }
 }
