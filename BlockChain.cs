@@ -7,7 +7,7 @@ namespace MyBlockChain
         private int _difficulty = 1;
         public readonly decimal _targetBlockTime = 0.2m;
         public readonly int _adjustEveryNBlocks = 3;
-        private readonly decimal _miningReward = 50;
+        private readonly decimal _miningReward = 10;
         private readonly int _halvingInterval = 5;
         private readonly int _maxTransactionsPerBlock = 4;
 
