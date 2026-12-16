@@ -64,15 +64,16 @@ namespace MyBlockChain
         //    AddBlock(selectedTransactions, 1);
         //    _mempool.RemoveTransaction(selectedTransactions);
         //} 
-        public async Task MineBlockParallelAsync(string minerAddress, int threadCount = 4)
+        public async Task<Block> MineBlockParallelAsync(string minerAddress, int threadCount = 4)
         {
             _mempool.RemoveExpiredTransactions(60);
             var selectedTransactions = FairSelect();
             var totalFee = selectedTransactions.Sum(tx => tx.Fee);
             var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward() + totalFee);
             selectedTransactions.Insert(0, coinbaseTransaction);
-            await AddBlock(selectedTransactions, threadCount);
+            var newBlock = await AddBlock(selectedTransactions, threadCount);
             _mempool.RemoveTransaction(selectedTransactions);
+            return newBlock;
         }
 
         public List<Transaction> FairSelect()
@@ -138,7 +139,7 @@ namespace MyBlockChain
         //    AdjustDifficulty();
         //}
 
-        private async Task AddBlock(List<Transaction> transactions, int threadCount=4)
+        private async Task<Block> AddBlock(List<Transaction> transactions, int threadCount=4)
         {
             if (!ValidateBlockTransaction(transactions, Chain))
             {
@@ -160,6 +161,7 @@ namespace MyBlockChain
             await _miningService.MineBlockParallelAsync(newBlock, _difficulty, threadCount);
             Chain.Add(newBlock);
             AdjustDifficulty();
+            return newBlock;
         }
 
         private bool ValidateBlockTransaction(List<Transaction> transactions, List<Block> chain)
@@ -225,28 +227,77 @@ namespace MyBlockChain
         {
             for (int i = 1; i < Chain.Count; i++)
             {
-                var currentBlock = Chain[i];
-                var previousBlock = Chain[i - 1];
-                if (currentBlock.Hash != _hashingService.ComputeBlockHash(currentBlock))
-                {
-                    return false;
-                }
-                if (currentBlock.PrevHash != previousBlock.Hash)
-                {
-                    return false;
-                }
-
-                if (currentBlock.Hash.Substring(0, currentBlock.DifficultyAtMining) != new string('0', currentBlock.DifficultyAtMining))
-                {
-                    return false;
-                }
-                if (currentBlock.MerkleRoot != _merkleService.ComputeMerkleRoot(currentBlock.Transactions))
+                if (!ValidateBlock(Chain[i], Chain.Take(i).ToList()))
                 {
                     return false;
                 }
             }
             return true;
         }
+
+        private bool ValidateBlock(Block block, List<Block> chain)
+        {
+            if (block == null || block.Transactions == null || (block.Index > 0 && block.Transactions.Count == 0))
+            {
+                return false;
+            }
+
+            if (block.Index > 0 && !ValidateBlockTransaction(block.Transactions, chain))
+            {
+                return false;
+            }
+
+            var lastBlock = chain.Last();
+            if (block.PrevHash != lastBlock.Hash)
+            {
+                return false;
+            }
+
+            if (block.Hash != _hashingService.ComputeBlockHash(block))
+            {
+                return false;
+            }
+
+            int diff = block.DifficultyAtMining;
+            if (block.Hash.Length < diff || block.Hash.Substring(0, diff) != new string('0', diff))
+            {
+                return false;
+            }
+
+            if (block.MerkleRoot != _merkleService.ComputeMerkleRoot(block.Transactions))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        public bool TryAddBlock(Block block)
+        {
+            if (!ValidateBlock(block, Chain))
+            {
+                return false;
+            }
+
+            Chain.Add(block);
+            return true;
+        }
+
+        private void RevalidateMempool()
+        {
+            var rejectedTransactions = new List<Transaction>();
+
+            foreach (var transaction in _mempool.Pending)
+            {
+                var validationResult = _transactionService.ValidateTransactionBalance(transaction, Chain, _mempool.Pending.ToList());
+                if (!validationResult.isValid)
+                {
+                    rejectedTransactions.Add(transaction);
+                }
+            }
+            _mempool.RemoveTransaction(rejectedTransactions);
+        }
+
 
         public void AuditBlockchain(List<Wallet> wallets)
         {

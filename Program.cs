@@ -11,6 +11,14 @@ var transactionService = new TransactionService();
 var walletService = new WalletService();
 var balanceService = new BalanceService();
 
+Console.WriteLine("Введіть порт свого вузла:");
+var port = int.Parse(Console.ReadLine());
+Console.WriteLine("Введіть порт іншого вузла:");
+var otherPort = int.Parse(Console.ReadLine());
+var p2pService = new P2pService(blockChainService, port);
+p2pService.StartListening();
+p2pService.AddPeer("127.0.0.1", otherPort.ToString());
+
 var bobWallet = walletService.CreateWallet("Bob");
 var aliceWallet = walletService.CreateWallet("Alice");
 var charlieWallet = walletService.CreateWallet("Charlie");
@@ -67,33 +75,36 @@ while (true)
     switch (enter)
     {
         case "1":
-            try
-            {
-                Console.WriteLine("Enter your wallet address:");
-                var minerAddress = Console.ReadLine();
-                Console.WriteLine($"Mine parallel? (y/n)");
-                var parallel = Console.ReadLine()?.ToLower() == "y";
-                if (parallel)
-                {
-                    Console.WriteLine("Enter thread count:");
-                    if (int.TryParse(Console.ReadLine(), out var threadCount))
-                    {
-                        blockChainService.MineBlockParallelAsync(minerAddress, threadCount);
-                    }
-                    else
-                    {
-                        Console.WriteLine("Invalid thread count.");
-                    }
-                }
-                else
-                {
-                    blockChainService.MineBlockParallelAsync(minerAddress, 1);
-                }
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error: {ex.Message}");
-            }
+            //try
+            //{
+            //    Console.WriteLine("Enter your wallet address:");
+            //    var minerAddress = Console.ReadLine();
+            //    Console.WriteLine($"Mine parallel? (y/n)");
+            //    var parallel = Console.ReadLine()?.ToLower() == "y";
+            //    if (parallel)
+            //    {
+            //        Console.WriteLine("Enter thread count:");
+            //        if (int.TryParse(Console.ReadLine(), out var threadCount))
+            //        {
+            //            var newBlock = await blockChainService.MineBlockParallelAsync(minerAddress, threadCount);
+            //            await p2pService.SendBroadcastAsync("Block", newBlock);
+            //        }
+            //        else
+            //        {
+            //            Console.WriteLine("Invalid thread count.");
+            //        }
+            //    }
+            //    else
+            //    {
+            //        blockChainService.MineBlockParallelAsync(minerAddress, 1);
+            //    }
+            //}
+            //catch (Exception ex)
+            //{
+            //    Console.WriteLine($"Error: {ex.Message}");
+            //}
+            var newBlock = await blockChainService.MineBlockParallelAsync(aliceWallet.Address);
+            await p2pService.SendBroadcastAsync("Block", newBlock);
             //tempListTransactions.Clear();
             break;
         case "2":
