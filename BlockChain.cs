@@ -8,6 +8,7 @@ namespace MyBlockChain
         public readonly decimal _targetBlockTime = 0.2m;
         public readonly int _adjustEveryNBlocks = 3;
         private readonly decimal _miningReward = 50;
+        private readonly int _halvingInterval = 5;
         private readonly int _maxTransactionsPerBlock = 4;
 
         public List<Block> Chain { get; set; }
@@ -67,7 +68,7 @@ namespace MyBlockChain
         {
             var selectedTransactions = FairSelect();
             var totalFee = selectedTransactions.Sum(tx => tx.Fee);
-            var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, _miningReward + totalFee);
+            var coinbaseTransaction = Transaction.CreateCoinbaseTransaction(minerAddress, GetCurrentReward() + totalFee);
             selectedTransactions.Insert(0, coinbaseTransaction);
             AddBlock(selectedTransactions, threadCount);
             _mempool.RemoveTransaction(selectedTransactions);
@@ -206,6 +207,17 @@ namespace MyBlockChain
                 _difficulty = Math.Max(1, _difficulty - 1);
                 Console.WriteLine($"Difficulty decreased to {_difficulty}");
             }
+        }
+
+        public decimal GetCurrentReward()
+        {
+            int halvings = Chain.Count / _halvingInterval;
+            decimal reward = _miningReward;
+            for (int i = 0; i < halvings; i++)
+            {
+                reward /= 2m;
+            }
+            return reward;
         }
 
         public bool IsChainValid()
