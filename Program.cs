@@ -60,6 +60,7 @@ while (true)
     Console.WriteLine("11. Display Balance");
     Console.WriteLine("12. Add 3 transactions");
     Console.WriteLine("13. Economy Audit");
+    Console.WriteLine("14. Verify Transaction in Chain");
     Console.WriteLine("0. Exit");
 
     var enter = Console.ReadLine();
@@ -242,6 +243,28 @@ while (true)
             //Console.WriteLine("Audit after changing Amount:");
             //blockChainService.AuditBlockchain(wallets);
             break;
+        case "14":
+            var target = blockChainService.Chain
+                .FirstOrDefault(b => b.Index > 0 && b.Transactions.Any(t => !t.IsCoinbase));
+
+            if (target == null)
+            {
+                Console.WriteLine("Add a transaction and mine a block first.");
+                break;
+            }
+
+            var targetTx = target.Transactions.First(t => !t.IsCoinbase);
+
+            bool beforeChange = blockChainService.VerifyTransactionInChain(targetTx.Id);
+            Console.WriteLine($"Tx '{targetTx.Id}' in Block #{target.Index} before change: {beforeChange}");
+
+            targetTx.Amount += 10m;
+            Console.WriteLine($"Changed Amount -> {targetTx.Amount}");
+
+            bool afterChange = blockChainService.VerifyTransactionInChain(targetTx.Id);
+            Console.WriteLine($"Tx '{targetTx.Id}' in Block #{target.Index} after change: {afterChange}");
+            break;
+
         case "0":
             return;
         default:

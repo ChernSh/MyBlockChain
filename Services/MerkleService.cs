@@ -30,6 +30,59 @@ namespace MyBlockChain.Services
 			}
 			return transactionHeashes[0];
 		}
+
+        public List<(string Hash, bool IsLeftSibling)> BuildProof(List<Transaction> transactions, int index)
+        {
+            var proof = new List<(string Hash, bool IsLeftSibling)>();
+            if (transactions == null || index < 0 || index >= transactions.Count)
+                return proof;
+            var level = transactions.Select(t => _hashingService.ComputeHash(t.ToRawString())).ToList();
+            int currentIndex = index;
+
+            while (level.Count > 1)
+            {
+                var nextLevel = new List<string>();
+                for (int i = 0; i < level.Count; i += 2)
+                {
+                    if (i + 1 < level.Count)
+                    {
+                        if (currentIndex == i)
+                        {
+                            proof.Add((level[i + 1], false));
+                        }
+                        else if (currentIndex == i + 1)
+                        {
+                            proof.Add((level[i], true));
+                        }
+
+                        nextLevel.Add(_hashingService.ComputeHash(level[i] + level[i + 1]));
+                    }
+                    else
+                    {
+                        nextLevel.Add(level[i]);
+                    }
+                }
+
+                currentIndex /= 2;
+                level = nextLevel;
+            }
+
+            return proof;
+        }
+
+        public bool VerifyProof(Transaction transaction, List<(string Hash, bool IsLeftSibling)> proof, string expectedMerkleRoot)
+        {
+            if (transaction == null || string.IsNullOrEmpty(expectedMerkleRoot))
+                return false;
+            string currentHash = _hashingService.ComputeHash(transaction.ToRawString());
+            foreach (var step in proof)
+            {
+                currentHash = step.IsLeftSibling
+                    ? _hashingService.ComputeHash(step.Hash + currentHash)
+                    : _hashingService.ComputeHash(currentHash + step.Hash);
+            }
+            return currentHash == expectedMerkleRoot;
+        }
     }
     
 }

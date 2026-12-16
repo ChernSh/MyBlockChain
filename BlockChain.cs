@@ -396,5 +396,22 @@ namespace MyBlockChain
                 Console.WriteLine($"Total transactions found: {count}");
             }
         }
+
+        public bool VerifyTransactionInChain(string txId)
+        {
+            if (string.IsNullOrWhiteSpace(txId))
+                return false;
+            foreach (var block in Chain)
+            {
+                int index = block.Transactions.FindIndex(t => t.Id == txId);
+                if (index != -1)
+                {
+                    var tx = block.Transactions[index];
+                    var proof = _merkleService.BuildProof(block.Transactions, index);
+                    return _merkleService.VerifyProof(tx, proof, block.MerkleRoot);
+                }
+            }
+            return false;
+        }
     }
 }
