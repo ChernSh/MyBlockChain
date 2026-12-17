@@ -9,6 +9,8 @@
 *.user
 *.userosscache
 *.sln.docstates
+data_*/
+
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs

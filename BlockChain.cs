@@ -401,24 +401,103 @@ namespace MyBlockChain
 
         public void FindTransactionById(string transactionId)
         {
-            bool found = false;
+            if (string.IsNullOrWhiteSpace(transactionId))
+            {
+                Console.WriteLine("Transaction ID cannot be empty.");
+                return;
+            }
+
+            int latestIndex = Chain.Count > 0 ? Chain.Last().Index : 0;
+
             foreach (var block in Chain)
             {
                 var tx = block.Transactions.FirstOrDefault(t => t.Id.Equals(transactionId, StringComparison.OrdinalIgnoreCase));
                 if (tx != null)
                 {
-                    Console.WriteLine($"Block #{block.Index}");
+                    int confirmations = latestIndex - block.Index + 1;
+                    Console.WriteLine("Status: Confirmed");
+                    Console.WriteLine($"Block #{block.Index} (Hash: {block.Hash})");
+                    Console.WriteLine($"Confirmations: {confirmations}");
                     Console.WriteLine($"Data: {tx}");
-                    found = true;
-                    break;
+                    return;
                 }
             }
 
-            if (!found)
+            var pendingTx = _mempool.Pending.FirstOrDefault(t => t.Id.Equals(transactionId, StringComparison.OrdinalIgnoreCase));
+            if (pendingTx != null)
             {
-                Console.WriteLine($"\nTransaction with ID '{transactionId}' not found in any block.");
+                Console.WriteLine("Status: Pending (in Mempool)");
+                Console.WriteLine("Block: None (not mined yet)");
+                Console.WriteLine("Confirmations: 0");
+                Console.WriteLine($"Data: {pendingTx}");
+                return;
             }
+
+            Console.WriteLine($"\nTransaction with ID '{transactionId}' not found in blockchain or Mempool.");
         }
+
+        public MerkleProofData BuildMerkleProofForTransaction(string txId)
+        {
+            if (string.IsNullOrWhiteSpace(txId))
+                return new MerkleProofData { TransactionId = txId ?? "", Status = "Not found" };
+
+            var pendingTx = _mempool.Pending.FirstOrDefault(t => t.Id.Equals(txId, StringComparison.OrdinalIgnoreCase));
+            if (pendingTx != null)
+            {
+                return new MerkleProofData
+                {
+                    TransactionId = pendingTx.Id,
+                    Transaction = pendingTx,
+                    Status = "In Mempool (no Merkle Proof yet)"
+                };
+            }
+
+            foreach (var block in Chain)
+            {
+                int index = block.Transactions.FindIndex(t => t.Id.Equals(txId, StringComparison.OrdinalIgnoreCase));
+                if (index != -1)
+                {
+                    var tx = block.Transactions[index];
+                    return new MerkleProofData
+                    {
+                        TransactionId = tx.Id,
+                        Transaction = tx,
+                        BlockIndex = block.Index,
+                        BlockHash = block.Hash,
+                        MerkleRoot = block.MerkleRoot,
+                        Steps = _merkleService.BuildProofSteps(block.Transactions, index),
+                        Status = "Confirmed"
+                    };
+                }
+            }
+
+            return new MerkleProofData { TransactionId = txId, Status = "Not found" };
+        }
+
+        public (bool isValid, string message) VerifyRemoteMerkleProof(MerkleProofData? proof)
+        {
+            if (proof == null || proof.Transaction == null)
+                return (false, "Proof data or transaction is missing.");
+
+            if (proof.BlockIndex < 0)
+                return (false, $"Transaction is not in a block (status: {proof.Status}).");
+
+            if (!IsChainValid())
+                return (false, "Local blockchain is not valid; cannot trust local Merkle Root.");
+
+            var localBlock = Chain.FirstOrDefault(b => b.Index == proof.BlockIndex);
+            if (localBlock == null)
+                return (false, $"Block #{proof.BlockIndex} is missing in local blockchain.");
+
+            if (!string.IsNullOrEmpty(proof.BlockHash) && localBlock.Hash != proof.BlockHash)
+                return (false, $"Block #{proof.BlockIndex} hash mismatch with local blockchain.");
+
+            bool valid = _merkleService.VerifyProofData(proof, localBlock.MerkleRoot);
+            return valid
+                ? (true, $"Merkle Proof is valid against Block #{localBlock.Index} MerkleRoot.")
+                : (false, $"Merkle Proof is invalid against Block #{localBlock.Index} MerkleRoot.");
+        }
+
         public void FindTransactionsByUser(string username, string filter = "all")
         {
             int count = 0;

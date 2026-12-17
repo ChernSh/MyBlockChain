@@ -3,6 +3,22 @@ using MyBlockChain.Models;
 
 namespace MyBlockChain.Services
 {
+    public class MerkleProofStep
+    {
+        public string Hash { get; set; } = string.Empty;
+        public bool IsLeftSibling { get; set; }
+    }
+
+    public class MerkleProofData
+    {
+        public string TransactionId { get; set; } = string.Empty;
+        public Transaction? Transaction { get; set; }
+        public int BlockIndex { get; set; } = -1;
+        public string BlockHash { get; set; } = string.Empty;
+        public string MerkleRoot { get; set; } = string.Empty;
+        public List<MerkleProofStep> Steps { get; set; } = new List<MerkleProofStep>();
+        public string Status { get; set; } = string.Empty;
+    }
     public class MerkleService
     {
         private readonly HashingService _hashingService = new HashingService();
@@ -82,6 +98,25 @@ namespace MyBlockChain.Services
                     : _hashingService.ComputeHash(currentHash + step.Hash);
             }
             return currentHash == expectedMerkleRoot;
+        }
+
+        public List<MerkleProofStep> BuildProofSteps(List<Transaction> transactions, int index)
+        {
+            return BuildProof(transactions, index)
+                .Select(p => new MerkleProofStep { Hash = p.Hash, IsLeftSibling = p.IsLeftSibling })
+                .ToList();
+        }
+
+        public bool VerifyProofData(MerkleProofData proofData, string expectedMerkleRoot)
+        {
+            if (proofData?.Transaction == null || string.IsNullOrWhiteSpace(expectedMerkleRoot))
+                return false;
+
+            var tuples = (proofData.Steps ?? new List<MerkleProofStep>())
+                .Select(s => (s.Hash, s.IsLeftSibling))
+                .ToList();
+
+            return VerifyProof(proofData.Transaction, tuples, expectedMerkleRoot);
         }
     }
     
