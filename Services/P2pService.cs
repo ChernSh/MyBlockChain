@@ -1,34 +1,38 @@
 ﻿using System;
-using MyBlockChain.Models;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Sockets;
-using System.Text.Json;
 using System.Text;
+using System.Text.Json;
+using MyBlockChain.Models;
 namespace MyBlockChain.Services
 {
-	public class P2pService
-	{
-		private readonly BlockChain _blockChain;
-		private readonly TcpListener _listener;
+    public class P2pService
+    {
+        private readonly BlockChain _blockChain;
+        private readonly TcpListener _listener;
         private readonly List<(string ip, string port)> _peers;
+        private readonly SaveService? _saveService;
 
-        public P2pService(BlockChain blockChain, int port)
-		{
-			_blockChain = blockChain;
-			_listener = new TcpListener(IPAddress.Any, port);
-            _peers = new List<(string ip, string port)>();
-        }
-		public async Task SendBlockAsync(Block block, string ipAddress, int port)
+        public P2pService(BlockChain blockChain, int port, SaveService? saveService = null)
         {
-             using (var client = new TcpClient())
-             {
+            _blockChain = blockChain;
+            _listener = new TcpListener(IPAddress.Any, port);
+            _peers = new List<(string ip, string port)>();
+            _saveService = saveService;
+        }
+
+        public async Task SendBlockAsync(Block block, string ipAddress, int port)
+        {
+            using (var client = new TcpClient())
+            {
                 await client.ConnectAsync(ipAddress, port);
                 using (var networkStream = client.GetStream())
-				{
-					var blockData = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(block));
+                {
+                    var blockData = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(block));
                     await networkStream.WriteAsync(blockData, 0, blockData.Length);
                 }
-             }
+            }
         }
 
         public void AddPeer(string ip, string port)
@@ -86,9 +90,15 @@ namespace MyBlockChain.Services
                     var newChain = networkMessage.Data.Deserialize<List<Block>>();
                     if (newChain != null)
                     {
+                        bool replaced = false;
                         lock (_blockChain)
                         {
-                            _blockChain.TryReplaceChain(newChain);
+                            replaced = _blockChain.TryReplaceChain(newChain);
+                        }
+                        if (replaced)
+                        {
+                            _saveService?.SaveChain(_blockChain.Chain);
+                            _saveService?.SaveMempool(_blockChain._mempool.Pending.ToList());
                         }
                     }
                     break;
@@ -104,9 +114,14 @@ namespace MyBlockChain.Services
             var block = jsonElement.Deserialize<Block>();
             if (block != null)
             {
+                bool added = false;
                 lock (_blockChain)
                 {
-                    _blockChain.TryAddBlock(block);
+                    added = _blockChain.TryAddBlock(block);
+                }
+                if (added)
+                {
+                    _saveService?.SaveChain(_blockChain.Chain);
                 }
             }
         }
@@ -116,13 +131,19 @@ namespace MyBlockChain.Services
             var tx = jsonElement.Deserialize<Transaction>();
             if (tx != null)
             {
+                bool added = false;
                 lock (_blockChain)
                 {
                     var result = _blockChain._mempool.AddTransaction(tx, _blockChain.Chain);
                     if (result.isValid)
                     {
+                        added = true;
                         Console.WriteLine($"Transaction {tx.Id} received and added to mempool.");
                     }
+                }
+                if (added)
+                {
+                    _saveService?.SaveMempool(_blockChain._mempool.Pending.ToList());
                 }
             }
         }

@@ -16,8 +16,9 @@ namespace MyBlockChain.Models
 			PublicKey = publicKey;
 			PrivateKey = privateKey;
 		}
+        public Wallet() { }
 
-		public byte[] Sign(byte[] data)
+        public byte[] Sign(byte[] data)
         {
             using var ecdsa = ECDsa.Create();
 			ecdsa.ImportECPrivateKey(PrivateKey, out _);

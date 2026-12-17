@@ -48,5 +48,19 @@ namespace MyBlockChain.Services
             }
             return balance >= requiredAmount;
         }
+
+        public decimal GetReservedBalance(string address, IEnumerable<Transaction> mempool)
+        {
+            decimal reserved = 0;
+            foreach (var transaction in mempool)
+            {
+                if (!transaction.IsCoinbase && transaction.From == address)
+                {
+                    reserved += transaction.Amount + transaction.Fee;
+                }
+            }
+            return reserved;
+        }
+
     }
 }
